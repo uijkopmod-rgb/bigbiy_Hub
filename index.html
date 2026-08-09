@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>bigbiy Hub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #0f0f12;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .copy-card {
+            background: #18181c;
+            border: 2px solid #27272a;
+            border-radius: 16px;
+            padding: 24px 32px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            user-select: none;
+        }
+
+        .copy-card:hover {
+            border-color: #ff0f7b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255, 15, 123, 0.25);
+        }
+
+        .copy-card:active {
+            transform: translateY(0);
+        }
+
+        .icon {
+            width: 24px;
+            height: 24px;
+            fill: none;
+            stroke: #ff0f7b;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .text {
+            font-size: 1.2rem;
+            font-weight: 600;
+            background: linear-gradient(45deg, #ff0f7b, #f89b29);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            background: #27272a;
+            color: #4ade80;
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: 1px solid #4ade80;
+            font-size: 0.95rem;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="copy-card" onclick="copyScript()">
+        <svg class="icon" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span class="text">คัดลอกสคริปต์ bigbiy Hub</span>
+    </div>
+
+    <div id="toast" class="toast">คัดลอกสคริปต์เรียบร้อยแล้ว!</div>
+
+    <script>
+        const luaScript = `--[[
+    bigbiy Hub - Roblox Script (WindUI) [Fixed & Completed]
+--]]
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+-- Window Setup
+local Window = WindUI:CreateWindow({
+    Title = "bigbiy Hub",
+    Icon = "crosshair",
+    Author = "bigbiy",
+    OpenButton = {
+        Title = "Open bigbiy Hub",
+        Icon = "monitor",
+        CornerRadius = UDim.new(0, 16),
+        StrokeThickness = 2,
+        Color = ColorSequence.new(
+            Color3.fromHex("FF0F7B"),
+            Color3.fromHex("F89B29")
+        ),
+        OnlyMobile = false,
+        Enabled = true,
+        Draggable = true,
+    }
+})
+
+-- Services & Variables
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Feature States
+local TargetLock = {
+    Enabled = false,
+    FOVSize = 150,
+    CurrentTarget = nil
+}
+
+local FOVConfig = {
+    Enabled = false,
+    Rainbow = true
+}
+
+local ESPConfig = {
+    Names = false,
+    Weapons = false
+}
+
+local JumpConfig = {
+    Enabled = false,
+    Power = 50
+}
+
+-- Drawing Elements (FOV Circle & Lock Line)
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+FOVCircle.Radius = TargetLock.FOVSize
+FOVCircle.Thickness = 2
+FOVCircle.Filled = false
+FOVCircle.Visible = false
+
+local TargetLine = Drawing.new("Line")
+TargetLine.Color = Color3.fromRGB(255, 0, 0)
+TargetLine.Thickness = 1.5
+TargetLine.Visible = false
+
+-- Function: Raycast Check (ไม่ให้ล็อกทะลุกำแพง)
+local function IsVisible(targetHead)
+    local origin = Camera.CFrame.Position
+    local direction = targetHead.Position - origin
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    
+    local ignoreList = {}
+    if LocalPlayer.Character then
+        table.insert(ignoreList, LocalPlayer.Character)
+    end
+    if targetHead.Parent then
+        table.insert(ignoreList, targetHead.Parent)
+    end
+    raycastParams.FilterDescendantsInstances = ignoreList
+    
+    local result = workspace:Raycast(origin, direction, raycastParams)
+    return result == nil -- ถ้าไม่มีอะไรขวาง จะคืนค่า true
+end
+
+-- Helper Functions
+local function GetClosestPlayerInFOV()
+    local Center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local ClosestPlayer = nil
+    local ShortestDistance = TargetLock.FOVSize
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") and player.Character:FindFirstChildOfClass("Humanoid") then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid.Health > 0 then
+                local head = player.Character.Head
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                
+                if onScreen then
+                    local mouseDist = (Vector2.new(screenPos.X, screenPos.Y) - Center).Magnitude
+                    if mouseDist < ShortestDistance then
+                        -- เพิ่มการเช็ก Raycast ว่าไม่ติดกำแพง
+                        if IsVisible(head) then
+                            ShortestDistance = mouseDist
+                            ClosestPlayer = player
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return ClosestPlayer
+end
+
+-- Rainbow Color Generator
+local hue = 0
+local function GetRainbowColor()
+    return Color3.fromHSV(hue, 1, 1)
+end
+
+-- Update Main Loop (FOV, Target Lock, Jump Power)
+RunService.RenderStepped:Connect(function()
+    hue = (hue + 0.005) % 1
+    local ScreenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+
+    -- FOV Circle Update
+    FOVCircle.Position = ScreenCenter
+    FOVCircle.Radius = TargetLock.FOVSize
+    FOVCircle.Visible = FOVConfig.Enabled
+    if FOVConfig.Rainbow then
+        FOVCircle.Color = GetRainbowColor()
+    else
+        FOVCircle.Color = Color3.fromRGB(255, 255, 255)
+    end
+
+    -- Target Lock Logic
+    if TargetLock.Enabled then
+        local target = GetClosestPlayerInFOV()
+        if target and target.Character and target.Character:FindFirstChild("Head") then
+            local head = target.Character.Head
+            local headPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+            
+            if onScreen then
+                TargetLine.From = ScreenCenter
+                TargetLine.To = Vector2.new(headPos.X, headPos.Y)
+                TargetLine.Visible = true
+                TargetLock.CurrentTarget = target
+                
+                -- ล็อกมุมกล้องไปยังเป้าหมาย
+                Camera.CFrame = CFrame.new(Camera.CFrame.Position, head.Position)
+            else
+                TargetLine.Visible = false
+                TargetLock.CurrentTarget = nil
+            end
+        else
+            TargetLine.Visible = false
+            TargetLock.CurrentTarget = nil
+        end
+    else
+        TargetLine.Visible = false
+        TargetLock.CurrentTarget = nil
+    end
+
+    -- Jump Power Override
+    if JumpConfig.Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = JumpConfig.Power
+    end
+end)
+
+-- ESP System
+local espStorage = {}
+
+local function RemoveESP(player)
+    if espStorage[player] then
+        if espStorage[player].Gui then
+            espStorage[player].Gui:Destroy()
+        end
+        espStorage[player] = nil
+    end
+end
+
+local function CreateESP(player)
+    if player == LocalPlayer then return end
+
+    local function ApplyESP(character)
+        if not character then return end
+        local head = character:WaitForChild("Head", 5)
+        if not head then return end
+
+        RemoveESP(player)
+
+        local bgui = Instance.new("BillboardGui")
+        bgui.Name = "bigbiy_ESP"
+        bgui.Adornee = head
+        bgui.Size = UDim2.new(0, 150, 0, 40)
+        bgui.StudsOffset = Vector3.new(0, 2.5, 0)
+        bgui.AlwaysOnTop = true
+        bgui.Parent = head
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "NameLabel"
+        nameLabel.Parent = bgui
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Size = UDim2.new(1, 0, 0, 15)
+        nameLabel.Font = Enum.Font.SourceSansBold
+        nameLabel.TextSize = 11
+        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        nameLabel.TextStrokeTransparency = 0.2
+        nameLabel.Text = player.DisplayName
+        nameLabel.Visible = ESPConfig.Names
+
+        local weaponLabel = Instance.new("TextLabel")
+        weaponLabel.Name = "WeaponLabel"
+        weaponLabel.Parent = bgui
+        weaponLabel.Position = UDim2.new(0, 0, 0, 15)
+        weaponLabel.Size = UDim2.new(1, 0, 0, 15)
+        weaponLabel.BackgroundTransparency = 1
+        weaponLabel.Font = Enum.Font.SourceSans
+        weaponLabel.TextSize = 10
+        weaponLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+        weaponLabel.TextStrokeTransparency = 0.2
+        
+        local tool = character:FindFirstChildOfClass("Tool")
+        weaponLabel.Text = tool and tool.Name or "None"
+        weaponLabel.Visible = ESPConfig.Weapons
+
+        espStorage[player] = { Gui = bgui, NameLabel = nameLabel, WeaponLabel = weaponLabel }
+    end
+
+    if player.Character then
+        ApplyESP(player.Character)
+    end
+    player.CharacterAdded:Connect(ApplyESP)
+end
+
+-- Init ESP for Players
+for _, player in ipairs(Players:GetPlayers()) do
+    CreateESP(player)
+end
+Players.PlayerAdded:Connect(CreateESP)
+Players.PlayerRemoving:Connect(RemoveESP)
+
+-- Update ESP Visibility Functions
+local function UpdateESPVisibility()
+    for player, data in pairs(espStorage) do
+        if data.NameLabel then
+            data.NameLabel.Visible = ESPConfig.Names
+        end
+        if data.WeaponLabel then
+            data.WeaponLabel.Visible = ESPConfig.Weapons
+        end
+    end
+end
+
+-- WindUI Tabs Setup
+local MainTab = Window:Tab({ Title = "Main", Icon = "crosshair" })
+local VisualsTab = Window:Tab({ Title = "Visuals", Icon = "eye" })
+local MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders" })
+
+-- Main Tab Components
+MainTab:Toggle({
+    Title = "Target Lock (Aimbot)",
+    Value = TargetLock.Enabled,
+    Callback = function(state)
+        TargetLock.Enabled = state
+    end
+})
+
+MainTab:Slider({
+    Title = "FOV Size",
+    Step = 5,
+    Value = { Min = 50, Max = 500, Default = TargetLock.FOVSize },
+    Callback = function(value)
+        TargetLock.FOVSize = value
+    end
+})
+
+-- Visuals Tab Components
+VisualsTab:Toggle({
+    Title = "Show FOV Circle",
+    Value = FOVConfig.Enabled,
+    Callback = function(state)
+        FOVConfig.Enabled = state
+    end
+})
+
+VisualsTab:Toggle({
+    Title = "Rainbow FOV",
+    Value = FOVConfig.Rainbow,
+    Callback = function(state)
+        FOVConfig.Rainbow = state
+    end
+})
+
+VisualsTab:Toggle({
+    Title = "ESP Names",
+    Value = ESPConfig.Names,
+    Callback = function(state)
+        ESPConfig.Names = state
+        UpdateESPVisibility()
+    end
+})
+
+VisualsTab:Toggle({
+    Title = "ESP Weapons",
+    Value = ESPConfig.Weapons,
+    Callback = function(state)
+        ESPConfig.Weapons = state
+        UpdateESPVisibility()
+    end
+})
+
+-- Misc Tab Components
+MiscTab:Toggle({
+    Title = "Enable Custom Jump",
+    Value = JumpConfig.Enabled,
+    Callback = function(state)
+        JumpConfig.Enabled = state
+    end
+})
+
+MiscTab:Slider({
+    Title = "Jump Power",
+    Step = 5,
+    Value = { Min = 50, Max = 300, Default = JumpConfig.Power },
+    Callback = function(value)
+        JumpConfig.Power = value
+    end
+})`;
+
+        function copyScript() {
+            // ใช้วิธี Fallback สร้าง textarea ชั่วคราวเพื่อให้คัดลอกได้แน่นอนแม้ไม่ได้ใช้ HTTPS
+            const textarea = document.createElement('textarea');
+            textarea.value = luaScript;
+            textarea.style.position = 'fixed'; // ป้องกันหน้าจอเลื่อน
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast();
+                } else {
+                    alert('ไม่สามารถคัดลอกได้ กรุณาลองใหม่อีกครั้ง');
+                }
+            } catch (err) {
+                alert('เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ');
+            }
+
+            document.body.removeChild(textarea);
+        }
+
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
